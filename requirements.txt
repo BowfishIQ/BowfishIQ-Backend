@@ -17,6 +17,7 @@ cryptography==48.0.1
 distro==1.9.0
 dnspython==2.8.0
 ecdsa==0.19.1
+ephem==4.2.1
 fastapi==0.116.2
 firebase_admin==7.4.0
 frozenlist==1.8.0
@@ -67,6 +68,7 @@ tqdm==4.70.0
 twilio==9.10.9
 typing-inspection==0.4.1
 typing_extensions==4.15.0
+tzdata==2026.6
 urllib3==2.5.0
 uvicorn==0.35.0
 validate_email==1.3

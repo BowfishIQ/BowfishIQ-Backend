@@ -4,15 +4,64 @@ from fastapi import APIRouter, Body, Depends, Path, Query, UploadFile
 
 from Models.TripDetails import TripDetailsModel, TripDetailsUpdateModel, UserTripFilters
 from Models.TripAnalysis import TripAnalysisResponse
+from Models.LakeIQ import CurrentLakeConditions, LakeIQResponse
 from Services import tripDetailsService
 from Services import userTripService
 from Services import tripLogbookService
 from Services import tripDetailViewService
 from Services import tripAnalysisService
 from Services import tripCoastalConditionsService
+from Services import lakeIQService
+from Services import lakeWeatherService
+from Services import lakeEnvironmentService
 from Services.common import save_multiple_files
 
 router = APIRouter(tags=["TRIP DETAILS MANAGEMENT"])
+
+
+@router.get("/lake-wise-trips/environmental-data", tags=["TRIP DETAILS PAGE"])
+def get_lake_environmental_data(lake_id: str = Query(..., min_length=1)):
+    """Refresh all Environmental Data cards using only lakes._id.
+
+    Uses lake latitude/longitude, optional saved gauge_data mapping, and the lake's
+    local date. Returns weather, wind, datum-aware water level, reservoir metrics,
+    measured water conditions and locally calculated sun/moon data. No AI or writes.
+    Provider failures produce partial results with null values and reasons. The
+    supplied USACE reporting URL returns 404; its documented CDA is used instead.
+    A gauge height is never silently treated as reservoir elevation above sea level.
+    Install updated requirements.txt for ephem and timezone data.
+    """
+    return lakeEnvironmentService.get_environment(lake_id)
+
+
+@router.get("/lake-wise-trips/live-weather", tags=["TRIP DETAILS PAGE"])
+def get_lake_live_weather(lake_id: str = Query(..., min_length=1)):
+    """Now, 48 hourly entries and a 7-day forecast using only lakes._id.
+
+    Uses the lake's saved coordinates with Open-Meteo timezone=auto. Returns
+    Fahrenheit, mph, inches, hPa, weather descriptions, icon keys and compass
+    directions for the three Live Weather tabs. Missing values stay null.
+    Requires saved latitude/longitude; no geocoding, AI call or database write.
+    """
+    return lakeWeatherService.get_live_weather(lake_id)
+
+
+@router.post("/lake-wise-trips/aigenerate", response_model=LakeIQResponse, tags=["TRIP DETAILS PAGE"])
+def generate_lake_wise_trip_iq(
+    userid: str = Query(..., min_length=1, pattern=r"\S"),
+    lake_id: str = Query(..., min_length=1),
+    conditions: Optional[CurrentLakeConditions] = Body(default=None),
+):
+    """Fresh AI lake score, confidence, explanations, factors and evidence.
+
+    lake_id is lakes._id. Only the user's owned/active-crew regular trips on this
+    lake count as performance history; scouting trips are excluded. An optional
+    body supplies current conditions with a timezone-aware observed_at. This API
+    does not fetch live conditions. Missing/stale readings are excluded, not zero.
+    Without usable outcome evidence the score is an explicitly neutral 50.
+    Each call generates a new report with the existing OpenAI key; nothing is saved.
+    """
+    return lakeIQService.generate_lake_iq(userid, lake_id, conditions)
 
 
 @router.post("/trip-details/coastal-conditions", tags=["TRIP PAGE"])
