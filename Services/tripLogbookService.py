@@ -101,13 +101,14 @@ def _resolve_locations(trips):
                 **lakesService._active_lake_filter(),
                 "$or": conditions,
             },
-            {"name": 1, "state": 1},
+            {"name": 1, "state": 1, "is_favorite": 1},
         ):
             index(
                 {
                     "location_id": str(row["_id"]),
                     "name": row.get("name"),
                     "state": row.get("state"),
+                    "is_favorite": lakesService.favorite_value(row),
                 },
                 by_id,
                 by_name,
@@ -172,6 +173,7 @@ def _resolve_locations(trips):
                     "state": None,
                 }
             )
+            location.setdefault("is_favorite", False)
             locations[_location_key(location, trip.get("water_type"))] = location
         results.append(list(locations.values()))
     return results
@@ -213,7 +215,7 @@ def get_trip_details_by_user_id_and_category(userid, water_type):
         shooters = _shooters(trip)
         if not locations:
             locations = [
-                {"location_id": None, "name": trip.get("area_fished"), "state": None}
+                {"location_id": None, "name": trip.get("area_fished"), "state": None, "is_favorite": False}
             ]
         trip_id = str(trip["_id"])
         cards.append(

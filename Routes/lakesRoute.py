@@ -8,6 +8,16 @@ from Services import lakesService
 router = APIRouter(tags=["LAKE MANAGEMENT"])
 
 
+@router.patch("/lake/{lake_id}/favorite")
+def toggle_lake_favorite(lake_id: str):
+    """Toggle only is_favorite using lakes._id. No body or other parameters.
+
+    Missing/null favorite status defaults to false, so the first call sets true.
+    Each subsequent call flips the saved boolean. Soft-deleted lakes are excluded.
+    """
+    return lakesService.toggle_lake_favorite(lake_id)
+
+
 @router.post("/lakes/")
 def create_lake(lake: LakesModel = Body(...)):
     return lakesService.create_lake(lake)
@@ -20,8 +30,9 @@ def get_lakes(
     status: Optional[int] = None,
     search_query: Optional[str] = None,
     user_id: Optional[str] = None,
+    is_favorite: Optional[bool] = Query(default=None, description="true: favorites; false: non-favorites including older unset values; omit: all lakes"),
 ):
-    return lakesService.get_lakes(page, limit, status, search_query, user_id)
+    return lakesService.get_lakes(page, limit, status, search_query, user_id, is_favorite)
 
 
 @router.get("/lake/{lake_id}")

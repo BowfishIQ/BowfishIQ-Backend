@@ -22,7 +22,7 @@ from pymongo.errors import PyMongoError
 
 from config import NWS_USER_AGENT
 from db import db
-from Services import coastalService, tripDetailsService, userTripService
+from Services import coastalService, lakesService, tripDetailsService, userTripService
 
 
 collection = db["trip_coastal_conditions"]
@@ -411,6 +411,20 @@ def _location(trip):
 
 def _response(trip_id):
     saved = collection.find_one({"_id": ObjectId(trip_id)}, {"_id": 0, "start": 1, "end": 1}) or {}
+    # Favorite is current lake metadata, independent of the captured conditions.
+    locations = [(saved.get(slot) or {}).get("location") for slot in ("start", "end")]
+    locations = [location for location in locations if isinstance(location, dict)]
+    ids = {ObjectId(location["location_id"]) for location in locations
+           if ObjectId.is_valid(location.get("location_id") or "")}
+    favorites = {}
+    if ids:
+        favorites = {str(row["_id"]): lakesService.favorite_value(row) for row in lakesService.lake_collection.find({
+            "_id": {"$in": [ref for item in ids for ref in (item, str(item))]}, **lakesService._active_lake_filter(),
+        }, {"is_favorite": 1})}
+    for location in locations:
+        reference = location.get("location_id") or ""
+        key = str(ObjectId(reference)) if ObjectId.is_valid(reference) else reference
+        location["is_favorite"] = favorites.get(key, False)
     return {"status": "success", "data": {"trip_id": trip_id,
             "start": saved.get("start"), "end": saved.get("end")}}
 

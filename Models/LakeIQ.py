@@ -133,6 +133,7 @@ class LakeIQData(IQModel):
     userid: str
     lake_id: str
     lake_name: str | None
+    is_favorite: bool
     title: Literal["Bowfish IQ Score"]
     score: IQScore
     counts: IQCounts

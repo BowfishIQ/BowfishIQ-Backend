@@ -165,6 +165,7 @@ def _format(lake_id, lake, data):
         raise HTTPException(502, "Weather provider returned invalid forecast times") from None
     return {"status": "success", "data": {
         "title": "Live Weather", "lake_id": lake_id, "lake_name": lake.get("name"),
+        "is_favorite": lakesService.favorite_value(lake),
         "location": {"latitude": float(lake["latitude"]), "longitude": float(lake["longitude"])},
         "forecast_grid_location": {"latitude": _number(data.get("latitude")), "longitude": _number(data.get("longitude"))},
         "timezone": data["timezone"], "timezone_abbreviation": data.get("timezone_abbreviation"),
@@ -186,7 +187,7 @@ def get_live_weather(lake_id):
     try:
         lake = lakesService.lake_collection.find_one({
             "_id": {"$in": [ObjectId(lake_id), lake_id]}, **lakesService._active_lake_filter(),
-        }, {"name": 1, "latitude": 1, "longitude": 1})
+        }, {"name": 1, "latitude": 1, "longitude": 1, "is_favorite": 1})
     except PyMongoError:
         raise HTTPException(503, "Unable to load lake coordinates") from None
     if not lake:

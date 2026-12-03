@@ -155,6 +155,7 @@ def get_trip_details_by_trip_id(trip_id):
         locations.append({
             "location_id": reference, "name": loc.get("name"), "state": loc.get("state"),
             "city": loc.get("city"), "latitude": loc.get("latitude"), "longitude": loc.get("longitude"),
+            "is_favorite": loc.get("is_favorite") is True,
         })
     species = _species(trip)
     total = sum(fish["count"] for fish in species)

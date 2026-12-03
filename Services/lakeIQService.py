@@ -94,7 +94,7 @@ def _history(trips):
 def _load(userid, lake_id, now):
     lake = lakesService.lake_collection.find_one({
         "_id": {"$in": [ObjectId(lake_id), lake_id]}, **lakesService._active_lake_filter(),
-    }, {"name": 1, "state": 1, "water_type": 1})
+    }, {"name": 1, "state": 1, "water_type": 1, "is_favorite": 1})
     if not lake:
         raise HTTPException(404, "Lake not found")
     # Use only explicit lake references. Name-only legacy records cannot reliably
@@ -251,6 +251,7 @@ def generate_lake_iq(userid, lake_id, conditions: CurrentLakeConditions | None =
                 f'Current-condition coverage is {coverage}%; {missing} readings missing and {stale} stale.']
         data = LakeIQData(
             userid=userid, lake_id=lake_id, lake_name=lake.get("name"), title="Bowfish IQ Score",
+            is_favorite=lakesService.favorite_value(lake),
             score={"value": score, "maximum": 100,
                    "label": "Exceptional" if score >= 90 else "Excellent" if score >= 75 else "Good" if score >= 60 else "Fair" if score >= 40 else "Low",
                    "confidence": confidence, "confidence_reason": f'{len(trips)} regular trips; {len(eligible)} factors with usable outcome evidence; {coverage}% current-condition coverage.',

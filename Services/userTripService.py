@@ -5,7 +5,7 @@ from datetime import datetime
 from bson import ObjectId
 from fastapi import HTTPException
 
-from Services import locationService, tripDetailsService
+from Services import lakesService, locationService, tripDetailsService
 from Models.TripDetails import UserTripFilters
 
 
@@ -100,7 +100,7 @@ def _json_safe(value):
 
 
 def _expand_lake_locations(trips):
-    """Resolve a page's references in one query, preserving each trip's order."""
+    """Resolve lake IDs first, preserving legacy map-pin references and order."""
     location_ids = {
         ObjectId(location_id)
         for trip in trips
@@ -109,14 +109,24 @@ def _expand_lake_locations(trips):
     }
     locations = {}
     if location_ids:
+        records = lakesService.lake_collection.aggregate([
+            {"$match": {
+                "_id": {"$in": [ref for item in location_ids for ref in (item, str(item))]},
+                **lakesService._active_lake_filter(),
+            }},
+            {"$project": lakesService._lake_projection()},
+        ])
+        locations = {str(record["_id"]): record for record in records}
+    unresolved_ids = [item for item in location_ids if str(item) not in locations]
+    if unresolved_ids:
         records = locationService.map_location_collection.aggregate([
             {"$match": {
-                "_id": {"$in": list(location_ids)},
+                "_id": {"$in": unresolved_ids},
                 **locationService._active_map_location_filter(),
             }},
             {"$project": locationService._map_location_projection()},
         ])
-        locations = {str(record["_id"]): record for record in records}
+        locations.update({str(record["_id"]): record for record in records})
     for trip in trips:
         trip["lake_locations"] = [
             locations[str(ObjectId(location_id))]

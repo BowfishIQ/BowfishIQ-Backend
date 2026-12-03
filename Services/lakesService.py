@@ -1,12 +1,40 @@
 from datetime import datetime, timezone
 
 from bson import ObjectId
+from fastapi import HTTPException
+from pymongo import ReturnDocument
+from pymongo.errors import PyMongoError
 
 from db import db
 from .common import paginate
 from .recordUser import user_details_stages
 
 lake_collection = db["lakes"]
+
+
+def favorite_value(lake):
+    """Unset/null legacy favorites read as false without a database migration."""
+    return lake.get("is_favorite") is True
+
+
+def toggle_lake_favorite(lake_id):
+    if not ObjectId.is_valid(lake_id):
+        raise HTTPException(422, "Invalid lake_id: expected a MongoDB ObjectId")
+    try:
+        # Atomic server-side toggle avoids a read/modify/write race. Only the
+        # favorite flag is written; creation, ownership and audit fields stay intact.
+        lake = lake_collection.find_one_and_update(
+            {"_id": ObjectId(lake_id), **_active_lake_filter()},
+            [{"$set": {"is_favorite": {"$not": [{"$ifNull": ["$is_favorite", False]}]}}}],
+            projection={"_id": 1, "is_favorite": 1},
+            return_document=ReturnDocument.AFTER,
+        )
+    except PyMongoError:
+        raise HTTPException(503, "Unable to update lake favorite status") from None
+    if lake is None:
+        raise HTTPException(404, "Lake not found")
+    return {"status": "success", "message": "Lake favorite status updated successfully",
+            "data": {"lake_id": str(lake["_id"]), "is_favorite": lake["is_favorite"]}}
 
 
 def _active_lake_filter():
@@ -16,6 +44,7 @@ def _active_lake_filter():
 def _lake_projection():
     return {
         "_id": {"$toString": "$_id"},
+        "is_favorite": {"$eq": [{"$ifNull": ["$is_favorite", False]}, True]},
         **{field: 1 for field in (
             "name", "country", "state", "city", "zip_code", "latitude",
             "longitude", "water_type", "water_data", "gauge_data", "notes",
@@ -40,6 +69,7 @@ def _validate_water_data(data):
 def create_lake(lake):
     try:
         data = lake.model_dump()
+        data["is_favorite"] = favorite_value(data)
         error = _validate_water_data(data)
         if error:
             return error
@@ -58,7 +88,7 @@ def create_lake(lake):
         return {"message": str(exc), "status": "error"}
 
 
-def get_lakes(page, limit, status=None, search_query=None, user_id=None):
+def get_lakes(page, limit, status=None, search_query=None, user_id=None, is_favorite=None):
     try:
         if page < 1 or limit < 1:
             return {
@@ -71,6 +101,8 @@ def get_lakes(page, limit, status=None, search_query=None, user_id=None):
             match_stage["user_id"] = user_id
         if status is not None:
             match_stage["status"] = status
+        if is_favorite is not None:
+            match_stage["is_favorite"] = True if is_favorite else {"$ne": True}
 
         if search_query:
             searchable_fields = (
