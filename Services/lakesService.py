@@ -17,6 +17,29 @@ def favorite_value(lake):
     return lake.get("is_favorite") is True
 
 
+def watch_list_value(lake):
+    """Unset/null legacy watch-list status reads as false."""
+    return lake.get("is_watch_list") is True
+
+
+def toggle_lake_watch_list(lake_id):
+    if not ObjectId.is_valid(lake_id):
+        raise HTTPException(422, "Invalid lake_id: expected a MongoDB ObjectId")
+    try:
+        lake = lake_collection.find_one_and_update(
+            {"_id": ObjectId(lake_id), **_active_lake_filter()},
+            [{"$set": {"is_watch_list": {"$not": [{"$ifNull": ["$is_watch_list", False]}]}}}],
+            projection={"_id": 1, "is_watch_list": 1},
+            return_document=ReturnDocument.AFTER,
+        )
+    except PyMongoError:
+        raise HTTPException(503, "Unable to update lake watch-list status") from None
+    if lake is None:
+        raise HTTPException(404, "Lake not found")
+    return {"status": "success", "message": "Lake watch-list status updated successfully",
+            "data": {"lake_id": str(lake["_id"]), "is_watch_list": lake["is_watch_list"]}}
+
+
 def toggle_lake_favorite(lake_id):
     if not ObjectId.is_valid(lake_id):
         raise HTTPException(422, "Invalid lake_id: expected a MongoDB ObjectId")
@@ -45,6 +68,7 @@ def _lake_projection():
     return {
         "_id": {"$toString": "$_id"},
         "is_favorite": {"$eq": [{"$ifNull": ["$is_favorite", False]}, True]},
+        "is_watch_list": {"$eq": [{"$ifNull": ["$is_watch_list", False]}, True]},
         **{field: 1 for field in (
             "name", "country", "state", "city", "zip_code", "latitude",
             "longitude", "water_type", "water_data", "gauge_data", "notes",
@@ -70,6 +94,7 @@ def create_lake(lake):
     try:
         data = lake.model_dump()
         data["is_favorite"] = favorite_value(data)
+        data["is_watch_list"] = watch_list_value(data)
         error = _validate_water_data(data)
         if error:
             return error
@@ -88,7 +113,7 @@ def create_lake(lake):
         return {"message": str(exc), "status": "error"}
 
 
-def get_lakes(page, limit, status=None, search_query=None, user_id=None, is_favorite=None):
+def get_lakes(page, limit, status=None, search_query=None, user_id=None, is_favorite=None, is_watch_list=None):
     try:
         if page < 1 or limit < 1:
             return {
@@ -103,6 +128,8 @@ def get_lakes(page, limit, status=None, search_query=None, user_id=None, is_favo
             match_stage["status"] = status
         if is_favorite is not None:
             match_stage["is_favorite"] = True if is_favorite else {"$ne": True}
+        if is_watch_list is not None:
+            match_stage["is_watch_list"] = True if is_watch_list else {"$ne": True}
 
         if search_query:
             searchable_fields = (

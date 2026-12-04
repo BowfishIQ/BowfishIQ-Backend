@@ -411,20 +411,21 @@ def _location(trip):
 
 def _response(trip_id):
     saved = collection.find_one({"_id": ObjectId(trip_id)}, {"_id": 0, "start": 1, "end": 1}) or {}
-    # Favorite is current lake metadata, independent of the captured conditions.
+    # Flags are current lake metadata, independent of the captured conditions.
     locations = [(saved.get(slot) or {}).get("location") for slot in ("start", "end")]
     locations = [location for location in locations if isinstance(location, dict)]
     ids = {ObjectId(location["location_id"]) for location in locations
            if ObjectId.is_valid(location.get("location_id") or "")}
-    favorites = {}
+    lake_flags = {}
     if ids:
-        favorites = {str(row["_id"]): lakesService.favorite_value(row) for row in lakesService.lake_collection.find({
+        lake_flags = {str(row["_id"]): {"is_favorite": lakesService.favorite_value(row), "is_watch_list": lakesService.watch_list_value(row)}
+                     for row in lakesService.lake_collection.find({
             "_id": {"$in": [ref for item in ids for ref in (item, str(item))]}, **lakesService._active_lake_filter(),
-        }, {"is_favorite": 1})}
+        }, {"is_favorite": 1, "is_watch_list": 1})}
     for location in locations:
         reference = location.get("location_id") or ""
         key = str(ObjectId(reference)) if ObjectId.is_valid(reference) else reference
-        location["is_favorite"] = favorites.get(key, False)
+        location.update(lake_flags.get(key, {"is_favorite": False, "is_watch_list": False}))
     return {"status": "success", "data": {"trip_id": trip_id,
             "start": saved.get("start"), "end": saved.get("end")}}
 

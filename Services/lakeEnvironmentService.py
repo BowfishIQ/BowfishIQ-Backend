@@ -64,7 +64,7 @@ def get_environment(lake_id):
     try:
         lake = lakesService.lake_collection.find_one({
             "_id": {"$in": [ObjectId(lake_id), lake_id]}, **lakesService._active_lake_filter(),
-        }, {"name": 1, "latitude": 1, "longitude": 1, "gauge_data": 1, "water_data": 1, "is_favorite": 1})
+        }, {"name": 1, "latitude": 1, "longitude": 1, "gauge_data": 1, "water_data": 1, "is_favorite": 1, "is_watch_list": 1})
         if not lake:
             raise HTTPException(404, "Lake not found")
         # water_data is an explicit linked lake record; inherit only its gauge
@@ -152,6 +152,7 @@ def get_environment(lake_id):
     return {"status": "success", "data": {
         "title": "Environmental Data", "lake_id": lake_id, "lake_name": lake.get("name"),
         "is_favorite": lakesService.favorite_value(lake),
+        "is_watch_list": lakesService.watch_list_value(lake),
         "location": {"latitude": lat, "longitude": lon}, "timezone": timezone_name,
         "updated_at": now.isoformat(), "updated_at_local": local_now.isoformat(),
         "weather": weather, "wind": wind, "water_level": water_level,

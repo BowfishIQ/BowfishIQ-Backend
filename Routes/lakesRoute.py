@@ -8,6 +8,16 @@ from Services import lakesService
 router = APIRouter(tags=["LAKE MANAGEMENT"])
 
 
+@router.patch("/lake/{lake_id}/watch-list")
+def toggle_lake_watch_list(lake_id: str):
+    """Toggle only is_watch_list using lakes._id. No body or other parameters.
+
+    Missing/null watch-list status defaults to false; the first call sets true.
+    The flag is independent of is_favorite. Soft-deleted lakes are excluded.
+    """
+    return lakesService.toggle_lake_watch_list(lake_id)
+
+
 @router.patch("/lake/{lake_id}/favorite")
 def toggle_lake_favorite(lake_id: str):
     """Toggle only is_favorite using lakes._id. No body or other parameters.
@@ -31,8 +41,9 @@ def get_lakes(
     search_query: Optional[str] = None,
     user_id: Optional[str] = None,
     is_favorite: Optional[bool] = Query(default=None, description="true: favorites; false: non-favorites including older unset values; omit: all lakes"),
+    is_watch_list: Optional[bool] = Query(default=None, description="true: watched lakes; false: unwatched including older unset values; omit: all lakes"),
 ):
-    return lakesService.get_lakes(page, limit, status, search_query, user_id, is_favorite)
+    return lakesService.get_lakes(page, limit, status, search_query, user_id, is_favorite, is_watch_list)
 
 
 @router.get("/lake/{lake_id}")
