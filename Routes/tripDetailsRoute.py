@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Depends, Path, Query, UploadFile
 from Models.TripDetails import TripDetailsModel, TripDetailsUpdateModel, UserTripFilters
 from Models.TripAnalysis import TripAnalysisResponse
 from Models.LakeIQ import CurrentLakeConditions, LakeIQResponse
+from Models.LakePage import LakePageResponse
 from Services import tripDetailsService
 from Services import userTripService
 from Services import tripLogbookService
@@ -14,9 +15,33 @@ from Services import tripCoastalConditionsService
 from Services import lakeIQService
 from Services import lakeWeatherService
 from Services import lakeEnvironmentService
+from Services import lakePageService
 from Services.common import save_multiple_files
 
 router = APIRouter(tags=["TRIP DETAILS MANAGEMENT"])
+
+
+@router.get("/lake-wise-trips/details", response_model=LakePageResponse, tags=["TRIP DETAILS PAGE"])
+def get_lake_page_details(
+    lake_id: str = Query(..., min_length=1),
+    user_id: str = Query(..., min_length=1),
+):
+    """One lake page: anonymous community metrics plus your stats/history/photos.
+
+    Accepts lake_id and user_id as ObjectIds in query parameters. No token required.
+    Community metrics contain only the eight aggregate fields requested, never
+    user IDs, trip IDs, photos, dates or GPS. Counts include active non-deleted
+    trips linked by lake_locations or water_id (BSON/string ObjectId).
+    Last 7/30 days mean UTC calendar days including today. Trends compare valid
+    ordinal clarity/level averages in days 1-7 against days 8-30; if either group
+    has no valid readings the required trend label defaults to stable.
+    Detailed history, all photos and all-time stats include only trips the supplied
+    user owns or joined as active crew. Dates are newest first, undated trips last; future trips
+    are excluded. Star ratings remain null because no rating is stored in logs.
+    Conditions come from the existing environmental engine; failures return
+    unavailable conditions alongside the trip data. No data is written or sent to AI.
+    """
+    return lakePageService.get_lake_page(lake_id, user_id)
 
 
 @router.get("/lake-wise-trips/environmental-data", tags=["TRIP DETAILS PAGE"])
