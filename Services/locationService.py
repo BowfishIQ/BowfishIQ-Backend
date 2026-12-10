@@ -118,7 +118,14 @@ def get_map_locations(page, limit, status=None, search_query=None, user_id=None)
             match_stage["status"] = status
 
         if search_query:
-            searchable_fields = ("name", "country", "state", "city", "zip_code")
+            searchable_fields = (
+                "name",
+                "country",
+                "state",
+                "city",
+                "zip_code",
+                "water_body_id",
+            )
             conditions = [
                 {field: {"$regex": search_query, "$options": "i"}}
                 for field in searchable_fields
