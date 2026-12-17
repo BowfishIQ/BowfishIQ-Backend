@@ -7,6 +7,7 @@ from cors_config import setup_cors
 
 from Routes import boatRampRoute, lakesRoute, publicReportRoute, fishCountRoute, locationRoute, tripDetailsRoute, userRoute
 from Routes import coastalRoute
+from Routes import userStatsRoute
 
 app = FastAPI(title=APP_NAME)
 os.makedirs(getcwd() + "/uploads/", exist_ok=True)
@@ -21,6 +22,7 @@ setup_cors(app)
 
 # USER ROUTE START
 app.include_router(userRoute.router)
+app.include_router(userStatsRoute.router)
 
 # LOCATION ROUTE START
 app.include_router(locationRoute.router)
