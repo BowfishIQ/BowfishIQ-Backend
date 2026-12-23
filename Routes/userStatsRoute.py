@@ -33,5 +33,23 @@ def get_my_stats(
     member (user ID, or exact name fallback). Favorite lake is the most visited
     water on crew trips in this scope; ties use name then ID. No participant IDs
     means trips_on_board is null with a note, rather than an inferred attendance.
+
+    Lake/ramp performance uses completed non-scouting trips. Boat records use
+    all completed trips, including scouting. Completion requires an explicit
+    completed state or valid start/end times; planned/in-progress trips are
+    excluded. Multi-water logs form one combined water group (name +N), so their
+    whole-boat catches are never duplicated across individual lakes. Lake IQ is
+    a neutral 50 here; the separate AI engine is not called. Ramp names use
+    boat_ramp_name or legacy lunch_ramp codes/names, with saved ramp IDs resolved
+    against boat_ramp. Generic-only/unknown ramps are omitted. Rates average
+    each trip's fish/max(recorded or derived shooters, 1). These three sections
+    return empty arrays when no completed trips are available.
+
+    season_trends supplies fish_by_month, trips_by_month and
+    avg_fish_per_trip_by_month, each with 12 ordered {month, label, value} entries
+    from Jan to Dec. Only completed non-scouting trips with valid dates count;
+    missing months are zero. year uses this UTC calendar year; lifetime combines
+    the same month across all selected years. Averages divide monthly boat fish
+    by monthly trips, rounded to one decimal. No additional database queries.
     """
     return userStatsService.get_user_stats(user_id, scope)

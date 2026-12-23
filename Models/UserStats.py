@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class BoatStats(BaseModel):
@@ -64,12 +64,52 @@ class CrewStats(BaseModel):
     favorite_lake: str | None
 
 
+class LakePerformance(BaseModel):
+    name: str | None
+    trips: int
+    total_fish: float
+    avg_per_trip: float
+    best_night: float
+    avg_fish_per_shooter: float
+    iq_score: int = Field(ge=0, le=100)
+
+
+class RampPerformance(BaseModel):
+    name: str | None
+    trips: int
+    total_fish: float
+    avg_per_trip: float
+    avg_fish_per_shooter: float
+
+
+class BoatRecord(BaseModel):
+    name: str
+    value: float | str | None
+    detail: str | None
+
+
+class MonthlyTrendValue(BaseModel):
+    month: int = Field(ge=1, le=12)
+    label: str
+    value: float
+
+
+class SeasonTrends(BaseModel):
+    fish_by_month: list[MonthlyTrendValue]
+    trips_by_month: list[MonthlyTrendValue]
+    avg_fish_per_trip_by_month: list[MonthlyTrendValue]
+
+
 class UserStatsData(BaseModel):
     boat_stats: BoatStats
     species_breakdown: list[SpeciesCategoryStats]
     your_stats: YourStats
     captain_stats: CaptainStats
     crew_stats: CrewStats
+    lake_performance: list[LakePerformance]
+    ramp_performance: list[RampPerformance]
+    boat_records: list[BoatRecord]
+    season_trends: SeasonTrends
 
 
 class UserStatsResponse(BaseModel):

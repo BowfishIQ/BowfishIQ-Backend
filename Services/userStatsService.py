@@ -335,4 +335,10 @@ def get_user_stats(user_id, scope="lifetime"):
     if not isinstance(user_id, str) or not ObjectId.is_valid(user_id.strip()):
         raise HTTPException(status_code=422, detail="Invalid user_id: expected a MongoDB ObjectId")
     user_id = str(ObjectId(user_id.strip()))
-    return {"status": "success", "data": calculate(load_trips(user_id, scope, datetime.now(timezone.utc)), user_id)}
+    from Services import userPerformanceService
+
+    trips = load_trips(user_id, scope, datetime.now(timezone.utc))
+    data = calculate(trips, user_id)
+    data.update(userPerformanceService.calculate(trips, db))
+    data["season_trends"] = userPerformanceService.season_trends(trips)
+    return {"status": "success", "data": data}
